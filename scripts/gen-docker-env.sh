@@ -15,11 +15,13 @@
 #      ./gen-docker-env.sh install-runner.sh
 #
 # 环境变量覆盖:
-#   IMAGE=<镜像:tag>   输出中使用的镜像,默认 dev tag
+#   IMAGE=<镜像:tag>       输出中使用的镜像,默认 dev tag
+#   PLATFORM=<os/arch>    镜像平台,默认 linux/riscv64(镜像仅提供 riscv64)
 # ==================================================================
 set -euo pipefail
 
 IMAGE="${IMAGE:-hub-harbor.oepkgs.net/oerv-ci/atomgit-action-runner:dev}"
+PLATFORM="${PLATFORM:-linux/riscv64}"
 
 # ---------- 颜色 ----------
 if [ -t 1 ]; then
@@ -205,6 +207,7 @@ echo "  -9/-l/-a   host ip/APIG 模式 → 当前 gRPC 直连模式未使用"
 sect "[6] docker run 启动命令(可直接复制)"
 line
 echo "docker run -d --name octopus-runner \\"
+echo "  --platform ${PLATFORM} \\"
 echo "  --restart unless-stopped \\"
 echo "  -e RUNNER_NAME=$OPT_NAME \\"
 echo "  -e RUNNER_GROUP_ID=$OPT_GROUP_ID \\"
@@ -219,6 +222,7 @@ echo "  $IMAGE"
 # ---------- compose ----------
 sect "[7] docker-compose.yml 片段"
 line
+echo "    platform: ${PLATFORM}"
 echo "    environment:"
 echo "      RUNNER_NAME: $OPT_NAME"
 echo "      RUNNER_GROUP_ID: \"$OPT_GROUP_ID\""
@@ -232,6 +236,8 @@ echo "      WORK_DIR: $WORK_DIR_FINAL"
 # ---------- k8s ----------
 sect "[8] k8s env 片段"
 line
+echo "        # 镜像为 ${PLATFORM},需确保调度到对应架构节点(nodeSelector:"
+echo "        #   kubernetes.io/arch: ${PLATFORM#*/} )"
 echo "        env:"
 echo "        - { name: RUNNER_NAME,           value: $OPT_NAME }"
 echo "        - { name: RUNNER_GROUP_ID,       value: \"$OPT_GROUP_ID\" }"
@@ -245,4 +251,4 @@ echo "          valueFrom:"
 echo "            secretKeyRef: { name: runner-token, key: token }"
 
 echo ""
-info "提示:镜像可通过 IMAGE 环境变量覆盖,如 IMAGE=hub-harbor.oepkgs.net/oerv-ci/atomgit-action-runner:latest $0 ..."
+info "提示:镜像可通过 IMAGE / PLATFORM 环境变量覆盖,如 IMAGE=hub-harbor.oepkgs.net/oerv-ci/atomgit-action-runner:latest $0 ..."
