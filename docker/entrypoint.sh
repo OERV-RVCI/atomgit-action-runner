@@ -11,6 +11,21 @@ RUNNER_HOME="${RUNNER_HOME:-/opt/runner}"
 WORK_DIR="${WORK_DIR:-${RUNNER_HOME}}"
 LOG_DIR="${WORK_DIR}/runner/log"
 
+# ---------- root 阶段:准备 WORK_DIR 后降权为 runner 用户 ----------
+# jar 与证书固定在镜像的 ${RUNNER_HOME}/runner/ 下;token 签发的 WORK_DIR
+# 可能是其他路径(如 /opt/runner_<id>),以 root 创建目录并软链 jar/证书,
+# 再以 runner 用户重新执行自身。
+if [ "$(id -u)" = "0" ]; then
+  mkdir -p "${WORK_DIR}/runner/log"
+  if [ "${WORK_DIR}" != "${RUNNER_HOME}" ]; then
+    ln -sfn "${RUNNER_HOME}/runner/octopus-runner-listener.jar" "${WORK_DIR}/runner/octopus-runner-listener.jar"
+    ln -sfn "${RUNNER_HOME}/runner/certificates" "${WORK_DIR}/runner/certificates"
+  fi
+  chown -R runner:runner "${WORK_DIR}" 2>/dev/null || true
+  exec runuser -u runner -- "$0" "$@"
+fi
+
+# 必填参数检查放在降权之后,确保报错时也是以 runner 身份运行
 # ---------- 必填参数检查 ----------
 missing=0
 for var in RUNNER_NAME RUNNER_GROUP_ID RUNNER_GROUP_NAME RUNNER_ACCESS_TOKEN GRPC_URL; do
@@ -42,7 +57,8 @@ CLUSTER_RESOURCE_TYPE="${CLUSTER_RESOURCE_TYPE:-self-hosted}"
 JAVA_XMS="${JAVA_XMS:-1024m}"
 JAVA_XMX="${JAVA_XMX:-2048m}"
 
-mkdir -p "${LOG_DIR}"
+# WORK_DIR 已在 root 阶段创建,此处仅需确保 log 目录存在
+mkdir -p "${LOG_DIR}" 2>/dev/null || true
 
 # ---------- JVM 参数(与原脚本一致) ----------
 JVM_ARGS=(

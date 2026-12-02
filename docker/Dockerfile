@@ -61,7 +61,10 @@ RUN mkdir -p /opt/octopus-runner ${RUNNER_HOME}/runner/certificates \
  && rm -rf /opt/octopus-runner
 
 # ------------------------------------------------------------------
-# 3. 运行用户与权限(非 root 运行)
+# 3. 运行用户与权限
+#    容器以 root 启动,entrypoint 创建 WORK_DIR 并软链 jar/证书后
+#    通过 runuser 降权为 runner 用户执行 java(需要能写 /opt 下 token
+#    签发的任意工作目录)。
 # ------------------------------------------------------------------
 RUN useradd -u 1000 -m -d /home/runner -s /bin/bash runner \
  && mkdir -p ${RUNNER_HOME}/runner/log \
@@ -69,9 +72,8 @@ RUN useradd -u 1000 -m -d /home/runner -s /bin/bash runner \
 
 WORKDIR ${RUNNER_HOME}
 
-COPY --chown=runner:runner entrypoint.sh /entrypoint.sh
+COPY entrypoint.sh /entrypoint.sh
 RUN chmod 755 /entrypoint.sh
 
-USER runner
-
+# 注意:不加 USER runner —— 需 root 创建 WORK_DIR 后由 entrypoint 降权
 ENTRYPOINT ["/entrypoint.sh"]
