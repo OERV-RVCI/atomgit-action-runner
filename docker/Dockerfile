@@ -12,6 +12,18 @@ ARG RUNNER_HOME=/opt/runner
 ENV RUNNER_HOME=/opt/runner
 
 # ------------------------------------------------------------------
+# 0. 替换软件源为 ISCAS 镜像站
+#    - repo.openeuler.org → fast-mirror.isrc.ac.cn/openeuler
+#      (镜像站目录结构与官方源一致,如 /openeuler/openEuler-24.03-LTS-SP4/)
+#    - 关闭 metalink,启用 baseurl,确保走指定的镜像站
+# ------------------------------------------------------------------
+RUN sed -i \
+      -e 's|repo.openeuler.org|fast-mirror.isrc.ac.cn/openeuler|g' \
+      -e 's|^metalink|#metalink|' \
+      -e 's|^#baseurl|baseurl|' \
+      /etc/yum.repos.d/*.repo
+
+# ------------------------------------------------------------------
 # 1. 基础依赖
 #    - git / java-17-openjdk-headless : 原脚本 -c/-j false 的前置要求
 #    - unzip                          : 原脚本解压 runner 包的必需工具
