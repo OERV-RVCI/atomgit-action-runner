@@ -41,11 +41,18 @@ jobs:
       - name: Compute tags
         id: tags
         run: |
-          # 分支区分 tag + 构建时间戳 tag(UTC),便于追踪与回滚
+          # main 分支:latest(正式)+ main-<UTC时间戳>(追踪)
+          # dev 分支:dev(测试)+ dev-<UTC时间戳>(追踪)
           BRANCH=$(echo "${GITHUB_REF_NAME}" | tr '/' '-')
           TIMESTAMP=$(date -u +%Y%m%d-%H%M%S)
-          TAGS="${HARBOR_REGISTRY}/${IMAGE_NAME}:${BRANCH},${HARBOR_REGISTRY}/${IMAGE_NAME}:${BRANCH}-${TIMESTAMP}"
+          if [ "${BRANCH}" = "main" ]; then
+            MAIN_TAG="latest"
+          else
+            MAIN_TAG="${BRANCH}"
+          fi
+          TAGS="${HARBOR_REGISTRY}/${IMAGE_NAME}:${MAIN_TAG},${HARBOR_REGISTRY}/${IMAGE_NAME}:${BRANCH}-${TIMESTAMP}"
           echo "tags=${TAGS}" >> "$GITHUB_OUTPUT"
+          echo "main_tag=${MAIN_TAG}" >> "$GITHUB_OUTPUT"
           echo "timestamp=${TIMESTAMP}" >> "$GITHUB_OUTPUT"
           echo "image=${HARBOR_REGISTRY}/${IMAGE_NAME}" >> "$GITHUB_OUTPUT"
 
@@ -80,6 +87,6 @@ jobs:
             echo "  -e GRPC_URL=http://runner-gitcode...:8001 \\"
             echo "  -e EXTRA_LABELS=<base64标签> \\"
             echo "  --restart unless-stopped \\"
-            echo "  ${{ steps.tags.outputs.image }}:${GITHUB_REF_NAME}"
+            echo "  ${{ steps.tags.outputs.image }}:${{ steps.tags.outputs.main_tag }}"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
